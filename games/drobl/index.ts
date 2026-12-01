@@ -188,6 +188,7 @@ function SpawnDeer(x: number) {
         if(deer.tags.has(OldDeerNameTag)) DeerDrawing.beard(skeleton);
         else if(deer.tags.has(TrumpDeerNameTag)) DeerDrawing.trump(skeleton);
         else if(deer.tags.has(CommieDeerNameTag)) DeerDrawing.commie(skeleton);
+        else if(deer.tags.has(GermanDeerNameTag)) DeerDrawing.german(skeleton);
         scene.ctx.restore();
     };
     const deer = new SkeleEnt(skeleton, x);
