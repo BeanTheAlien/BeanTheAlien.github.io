@@ -1,4 +1,5 @@
-import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter } from "../../phantom2d.js";
+import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol } from "../../phantom2d.js";
+window.onerror = alert;
 Img.config.set("root", "assets");
 const scene = new Scene({ canvas: "boal", w: 1000, h: 1000 });
 
@@ -11,20 +12,25 @@ interface Stat {
 const stat: Stat = {
     pwr: 0,
     ws: 1.5,
-    jh: 3.5,
+    jh: 2,
     dol: 0
 };
 const plr = new PlayableCharacter({
-    strength: 1.5
+    strength: 1.5, width: 10,
+    height: 15, color: "green", y: 100
 });
-const phys = plr.use("enhancedphys");
+const phys = plr.use("enhancedphys", { scene });
+const floor = new FloorObject({ y: scene.height - 50, height: 50, width: scene.width, color: "red" });
 plr.binds(["w", () => {
-    phys.addForceY(stat.jh);
+    if(!plr.onGround) return;
+    phys.addForceY(-stat.jh);
+    plr.onGround = false;
 }], ["a", () => {
     phys.addForceX(-stat.ws);
 }], ["d", () => {
     phys.addForceX(stat.ws);
 }]);
+scene.add(plr, floor);
 
 var GlobalState: "menu" | "alley_outside_0" = "menu";
 
@@ -64,6 +70,15 @@ const fadeTime = 3000;
 const screenFader = new SceneUI({
     scene, w: scene.width, h: scene.height, color: "#000f"
 });
+function fader() {
+    fadeScreen = true;
+    fadeElapse = performance.now();
+    scene.addUI(screenFader);
+    setTimeout(() => {
+        scene.rmUI(screenFader);
+        fadeScreen = false;
+    }, fadeTime);
+}
 const mainUI = new ScreenUI(scene, new SceneUI({
     scene, w: scene.width, h: scene.height,
     color: Theme.accent
@@ -85,14 +100,10 @@ const mainUI = new ScreenUI(scene, new SceneUI({
         mainUI.hide();
         scene.addUI(taskList, tasksHead, tasksBoundBox);
         GlobalState = "alley_outside_0";
-        fadeScreen = true;
-        scene.addUI(screenFader);
-        fadeElapse = performance.now();
+        fader();
         setTimeout(() => {
             tasks.push("Find a way in");
             rfTTUI();
-            scene.rmUI(screenFader);
-            fadeScreen = false;
         }, fadeTime);
     }
 }), new TextUI({
@@ -167,6 +178,6 @@ scene.start(() => {
         // todo: figure out why this isnt fading
         const t = Math.min((performance.now() - fadeElapse) / fadeTime, 1);
         screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", t).toHex();
-        document.getElementById("debug")!.textContent = (t + " " + screenFader.color);
     }
+    plr.onGround = isCol(plr, floor);
 });
