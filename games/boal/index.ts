@@ -45,6 +45,8 @@ const Theme = {
      * Not the primary color, but to pop out from `accent`.
      */
     accentAlt: "#47c707",
+    accentAltHover: "#379608",
+    accentAltClick: "#225c05",
     /**
      * Accenting from the alt accent.
      */
@@ -54,42 +56,61 @@ const Theme = {
      */
     accentText: "#00ffbb"
 } as const;
+var fadeScreen = false;
+var fadeElapse = 0;
+const fadeTime = 3000;
+const screenFader = new SceneUI({
+    scene, w: scene.width, h: scene.height, color: "#000f"
+});
 const mainUI = new ScreenUI(scene, new SceneUI({
     scene, w: scene.width, h: scene.height,
     color: Theme.accent
 }), new TextUI({
     scene, tx: "BOAL: None Will Be Spared",
-    font: "bold 15px Haettenschweiler",
-    x: scene.width / 2, y: 100,
+    font: "50px Haettenschweiler",
+    x: scene.width / 2, y: 200,
     color: Theme.accentText
 }), new ButtonUI({
     scene, w: 200, h: 75,
-    color: Theme.accentAlt,
+    styles: {
+        idle: Theme.accentAlt,
+        hover: Theme.accentAltHover,
+        click: Theme.accentAltClick
+    },
     x: scene.width / 2 - 100,
-    y: scene.height - 200 - 75 / 2,
+    y: scene.height - 400 - 75 / 2,
     click: () => {
         mainUI.hide();
+        scene.addUI(taskList, tasksHead, tasksBoundBox);
         GlobalState = "alley_outside_0";
+        fadeScreen = true;
+        scene.addUI(screenFader);
         setTimeout(() => {
             tasks.push("Find a way in");
             rfTTUI();
-        }, 2500);
+            scene.rmUI(screenFader);
+            fadeScreen = false;
+        }, fadeTime);
     }
 }), new TextUI({
     scene, x: scene.width / 2,
-    y: scene.height - 200,
-    font: "12px Haettenschweiler",
+    y: scene.height - 400,
+    font: "25px Haettenschweiler",
     color: Theme.accentAltText,
     tx: "PLAY"
 }), new ButtonUI({
     scene, w: 200, h: 75,
-    color: Theme.accentAlt,
     x: scene.width / 2 - 100,
-    y: scene.height - 100 - 75 / 2
+    y: scene.height - 300 - 75 / 2,
+    styles: {
+        idle: Theme.accentAlt,
+        hover: Theme.accentAltHover,
+        click: Theme.accentAltClick
+    }
 }), new TextUI({
     scene, x: scene.width / 2,
-    y: scene.height - 100,
-    font: "12px Haettenschweiler",
+    y: scene.height - 300,
+    font: "25px Haettenschweiler",
     color: Theme.accentAltText,
     tx: "DELETE SAVE"
 }));
@@ -99,7 +120,7 @@ scene.align = "center";
 
 const tasks: string[] = [];
 const tasksTUI: TextUI[] = [];
-const tasksFont = "13px \"Segoe Print\"";
+const tasksFont = "25px \"Segoe Print\"";
 // complete tasks list (default open)
 const taskList = new SceneUI({
     scene, x: 50, y: 50,
@@ -107,7 +128,7 @@ const taskList = new SceneUI({
 });
 // header for the tasks list
 const tasksHead = new TextUI({
-    scene, x: 50, y: 55,
+    scene, x: 50 + 150 / 2, y: 70,
     color: "#000", tx: "Tasks",
     font: tasksFont
 });
@@ -119,9 +140,8 @@ const tasksBoundBox = new ButtonUI({
     click: toggleTasksSize
 });
 var taskDisp: "full" | "collapse" = "full";
-scene.addUI(taskList, tasksHead, tasksBoundBox);
 function toggleTasksSize() {
-    const n = taskDisp == "full" ? 25 : 150;
+    const n = taskDisp == "full" ? 40 : 150;
     taskDisp = taskDisp == "full" ? "collapse" : "full";
     taskList.height = n;
     tasksBoundBox.height = n;
@@ -132,12 +152,17 @@ function rfTTUI() {
     tasksTUI.splice(0, tasksTUI.length);
     const sp = 15;
     tasksTUI.push(...tasks.map((x, i) => new TextUI({
-        scene, tx: x, x: 50, y: sp * i,
-        color: "#000", font: tasksFont
+        scene, tx: x, x: 50 + 150 / 2, y: 100 + sp * i,
+        color: "#000", font: `15px "Segoe Print"`
     })));
     scene.addUI(...tasksTUI);
 }
 
 scene.start(() => {
-    //
+    if(fadeScreen) {
+        fadeElapse += scene.delta;
+        // todo: figure out why this isnt fading
+        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", Math.min(fadeElapse / fadeTime, 1)).toHex();
+        console.log(fadeElapse, screenFader.color, scene.delta);
+    }
 });

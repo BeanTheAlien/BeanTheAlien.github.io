@@ -1553,7 +1553,7 @@ class Color {
     }
     toHex() {
         return [this.r, this.g, this.b, this.a]
-            .map(channel => channel.toString(16).padStart(2, "0"))
+            .map(channel => Math.round(channel).toString(16).padStart(2, "0"))
             .join("");
     }
     static from(value: Color | string) {
