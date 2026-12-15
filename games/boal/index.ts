@@ -6,11 +6,13 @@ interface Stat {
     pwr: number;
     ws: number;
     jh: number;
+    dol: number;
 }
 const stat: Stat = {
     pwr: 0,
     ws: 1.5,
-    jh: 3.5
+    jh: 3.5,
+    dol: 0
 };
 const plr = new PlayableCharacter({
     strength: 1.5
@@ -116,6 +118,7 @@ const mainUI = new ScreenUI(scene, new SceneUI({
     tx: "DELETE SAVE"
 }));
 mainUI.show();
+const shopUI = new ScreenUI(scene);
 scene.baseline = "middle";
 scene.align = "center";
 
@@ -162,7 +165,8 @@ function rfTTUI() {
 scene.start(() => {
     if(fadeScreen) {
         // todo: figure out why this isnt fading
-        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", Math.min((performance.now() - fadeElapse) / fadeTime, 1)).toHex();
-        console.log(fadeElapse, screenFader.color, scene.delta);
+        const t = Math.min((performance.now() - fadeElapse) / fadeTime, 1);
+        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", t).toHex();
+        document.getElementById("debug")!.textContent = (t + " " + screenFader.color);
     }
 });
