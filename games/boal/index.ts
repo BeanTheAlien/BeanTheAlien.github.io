@@ -12,23 +12,21 @@ interface Stat {
 const stat: Stat = {
     pwr: 0,
     ws: 1.5,
-    jh: 2,
+    jh: 20,
     dol: 0
 };
 const plr = new PlayableCharacter({
-    strength: 1.5, width: 10,
+    strength: 0.5, width: 10,
     height: 15, color: "green", y: 100
 });
-const phys = plr.use("enhancedphys", { scene });
 const floor = new FloorObject({ y: scene.height - 50, height: 50, width: scene.width, color: "red" });
 plr.binds(["w", () => {
     if(!plr.onGround) return;
-    phys.addForceY(-stat.jh);
-    plr.onGround = false;
+    plr.jump(Math.max(stat.jh, 20));
 }], ["a", () => {
-    phys.addForceX(-stat.ws);
+    plr.moveX(-Math.min(stat.ws, 5));
 }], ["d", () => {
-    phys.addForceX(stat.ws);
+    plr.moveX(Math.min(stat.ws, 5));
 }]);
 scene.add(plr, floor);
 
