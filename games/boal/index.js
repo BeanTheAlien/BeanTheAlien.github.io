@@ -4,19 +4,19 @@ Img.config.set("root", "assets");
 const scene = new Scene({ canvas: "boal", w: 1000, h: 1000 });
 const stat = {
     pwr: 0,
-    ws: 1.5,
-    jh: 20,
+    ws: 5,
+    jh: 8,
     dol: 0
 };
 const plr = new PlayableCharacter({
     strength: 0.5, width: 10,
     height: 15, color: "green", y: 100
 });
-const floor = new FloorObject({ y: scene.height - 50, height: 50, width: scene.width, color: "red" });
+const floor = new FloorObject({ y: scene.height - 50, x: -10, height: 100, width: scene.width, color: "red" });
 plr.binds(["w", () => {
         if (!plr.onGround)
             return;
-        plr.jump(Math.max(stat.jh, 20));
+        plr.jump(Math.max(stat.jh, 10));
     }], ["a", () => {
         plr.moveX(-Math.min(stat.ws, 5));
     }], ["d", () => {
@@ -167,4 +167,5 @@ scene.start(() => {
         screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", t).toHex();
     }
     plr.onGround = isCol(plr, floor);
+    scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
 });
