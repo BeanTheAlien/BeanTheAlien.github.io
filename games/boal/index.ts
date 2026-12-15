@@ -85,6 +85,7 @@ const mainUI = new ScreenUI(scene, new SceneUI({
         GlobalState = "alley_outside_0";
         fadeScreen = true;
         scene.addUI(screenFader);
+        fadeElapse = performance.now();
         setTimeout(() => {
             tasks.push("Find a way in");
             rfTTUI();
@@ -160,9 +161,8 @@ function rfTTUI() {
 
 scene.start(() => {
     if(fadeScreen) {
-        fadeElapse += scene.delta;
         // todo: figure out why this isnt fading
-        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", Math.min(fadeElapse / fadeTime, 1)).toHex();
+        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", Math.min((performance.now() - fadeElapse) / fadeTime, 1)).toHex();
         console.log(fadeElapse, screenFader.color, scene.delta);
     }
 });
