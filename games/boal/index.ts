@@ -37,8 +37,9 @@ plr.binds(["w", () => {
 }]);
 scene.add(plr, floor);
 
-type GameState = "menu" | "alley_outside_0" |
-    "alley_outside_1" | "alley_inside";
+type GameState = "menu" |
+    "alley_outside_0" | "alley_outside_1" |
+    "alley_inside_0" | "alley_inside_0b";
 var state: GameState = "menu";
 
 /**
@@ -206,11 +207,15 @@ const willyBreaker = new Entity({
 });
 const ballRackFull = new Img("rack-full.png");
 const ballRackOne = new Img("rack-one.png");
+const rackBB = new Entity({
+    x: 35, y: floor.y - 50, color: Color.invis,
+    width: 35, height: 50
+});
 inters.push([willyDoorBB, () => {
     if(state == "alley_outside_1") {
         // go inside
         scene.rm(willyBreaker, willyDoorBB);
-        state = "alley_inside";
+        state = "alley_inside_0";
         fader();
     } else {
         tasks[0] = "Turn the power on";
@@ -220,17 +225,26 @@ inters.push([willyDoorBB, () => {
     if(state == "alley_outside_0") {
         state = "alley_outside_1";
     }
+}], [rackBB, () => {
+    if(state == "alley_inside_0b") return;
+    state = "alley_inside_0b";
+    inv.push({
+        name: "Bowling Ball",
+        ico: new Img("ball.png")
+    });
 }]);
-scene.add(willyDoorBB, willyBreaker);
+scene.add(willyDoorBB, willyBreaker, rackBB);
 
 scene.start(() => {
     if(fadeScreen) {
         const t = Math.min((performance.now() - fadeElapse) / fadeTime, 1);
-        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", t).toHex();
+        screenFader.color = "#" + Color.lerp("#000f", "#0000", t).toHex();
     }
     plr.onGround = isCol(plr, floor);
     scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
     if(state == "alley_outside_0" || state == "alley_outside_1") {
         scene.img(state == "alley_outside_0" ? willyUnlit : willyLit, 50, floor.y - 100, 100, 50);
+    } else if(state == "alley_inside_0" || state == "alley_inside_0b") {
+        scene.img(state == "alley_inside_0" ? ballRackFull : ballRackOne, rackBB.x, rackBB.y, rackBB.width, rackBB.height);
     }
 });
