@@ -38,7 +38,7 @@ plr.binds(["w", () => {
 scene.add(plr, floor);
 
 type GameState = "menu" | "alley_outside_0" |
-    "alley_outside_1";
+    "alley_outside_1" | "alley_inside";
 var state: GameState = "menu";
 
 /**
@@ -46,6 +46,12 @@ var state: GameState = "menu";
  */
 type Interactable = [Entity, () => void][];
 const inters: Interactable = [];
+
+interface Inv {
+    ico: Img;
+    name: string;
+}
+const inv: Inv[] = [];
 
 function load() {
     const l = Local.get("boal-save");
@@ -190,9 +196,32 @@ const willyUnlit = new Img("willy-ext-unlit.png");
 const willyLit = new Img("willy-ext-lit.png");
 
 const willyDoorBB = new Entity({
-    x: willyUnlit.w / 2
+    x: willyUnlit.w / 2 - 25, width: 50,
+    height: 65, color: Color.invis,
+    y: floor.y - 100
 });
-inters.push([willyDoorBB, () => {}]);
+const willyBreaker = new Entity({
+    x: 65, y: floor.y - 100, color: "#9b9b9b",
+    width: 20, height: 35
+});
+const ballRackFull = new Img("rack-full.png");
+const ballRackOne = new Img("rack-one.png");
+inters.push([willyDoorBB, () => {
+    if(state == "alley_outside_1") {
+        // go inside
+        scene.rm(willyBreaker, willyDoorBB);
+        state = "alley_inside";
+        fader();
+    } else {
+        tasks[0] = "Turn the power on";
+        rfTTUI();
+    }
+}], [willyBreaker, () => {
+    if(state == "alley_outside_0") {
+        state = "alley_outside_1";
+    }
+}]);
+scene.add(willyDoorBB, willyBreaker);
 
 scene.start(() => {
     if(fadeScreen) {
