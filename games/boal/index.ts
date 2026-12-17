@@ -1,4 +1,4 @@
-import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity } from "../../phantom2d.js";
+import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity, ImgUI } from "../../phantom2d.js";
 window.onerror = alert;
 Img.config.set("root", "assets");
 const scene = new Scene({ canvas: "boal", w: 1000, h: 1000 });
@@ -16,9 +16,11 @@ const stat: Stat = {
     dol: 0
 };
 const plr = new PlayableCharacter({
-    strength: 0.5, width: 10,
-    height: 15, color: "green", y: 100
+    strength: 0.5, width: 20,
+    height: 30, color: "green", y: 100
 });
+var dir = 1;
+const invCool = 250;
 // todo: add like lamps or something to the edges
 const floor = new FloorObject({ y: scene.height - 50, height: 100, width: scene.width * 10, color: "red" });
 plr.binds(["w", () => {
@@ -26,16 +28,31 @@ plr.binds(["w", () => {
     plr.jump(Math.max(stat.jh, 10));
 }], ["a", () => {
     plr.moveX(-Math.min(stat.ws, 5));
+    dir = -1;
 }], ["d", () => {
     plr.moveX(Math.min(stat.ws, 5));
+    dir = 1;
 }], ["e", () => {
     // get the nearest interactable object and interact
     const i = inters.find(x => isCol(plr, x[0]));
     if(i) {
         i[1]();
     }
-}]);
-scene.add(plr, floor);
+}], ["1", () => activate(1), invCool],
+["2", () => activate(2), invCool],
+["3", () => activate(3), invCool],
+["4", () => activate(4), invCool],
+["5", () => activate(5), invCool],
+["6", () => activate(6), invCool],
+["7", () => activate(7), invCool],
+["8", () => activate(8), invCool],
+["9", () => activate(9), invCool]);
+function activate(index: number) {
+    const x = inv[index - 1];
+    if(x && invActive != x) invActive = x;
+    else if(!x || invActive == x) invActive = null;
+}
+scene.add(floor);
 
 type GameState = "menu" |
     "alley_outside_0" | "alley_outside_1" |
@@ -43,14 +60,15 @@ type GameState = "menu" |
 var state: GameState = "menu";
 
 /**
- * Bounding box-handler pairs.
+ * Bounding box-handler pair.
  */
-type Interactable = [Entity, () => void][];
-const inters: Interactable = [];
+type Interactable = [Entity, () => void];
+const inters: Interactable[] = [];
 
 interface Inv {
     ico: Img;
     name: string;
+    use: () => void;
 }
 const inv: Inv[] = [];
 
@@ -86,7 +104,7 @@ const Theme = {
 } as const;
 var fadeScreen = false;
 var fadeElapse = 0;
-const fadeTime = 3000;
+const fadeTime = 1250;
 const screenFader = new SceneUI({
     scene, w: scene.width, h: scene.height, color: "#000f"
 });
@@ -192,7 +210,38 @@ function rfTTUI() {
     })));
     scene.addUI(...tasksTUI);
 }
-
+const invRend: SceneUI[] = [];
+var invActive: Inv | null = null;
+function rfIRUI() {
+    scene.rmUI(...invRend);
+    invRend.splice(0, invRend.length);
+    const offx = 50;
+    inv.forEach((v, i) => {
+        const w = 65;
+        const h = 65;
+        const x = scene.width - offx - w - (w + 10) * i;
+        const y = 50;
+        invRend.push(new SceneUI({
+            scene,
+            rend: () => {
+                scene.ctx.save();
+                scene.ctx.lineWidth = 5;
+                scene.rects(x, y, w, h, invActive == v ? "#006d0f" : "#a1a1a1");
+                scene.ctx.restore();
+            },
+            color: Color.invis
+        }), new ImgUI({
+            scene, img: v.ico,
+            x: x - w / 256, y,
+            w, h
+        }), new ButtonUI({
+            scene, x, y, w, h,
+            color: Color.invis,
+            click: () => activate(i + 1)
+        }));
+    });
+    scene.addUI(...invRend);
+}
 const willyUnlit = new Img("willy-ext-unlit.png");
 const willyLit = new Img("willy-ext-lit.png");
 const willyExt = new Entity({
@@ -206,21 +255,68 @@ const willyDoorBB = new Entity({
     y: floor.y - 90
 });
 const willyBreaker = new Entity({
-    x: 65, y: floor.y - 100, color: "#9b9b9b",
+    x: 65, y: floor.y - 45, color: "#9b9b9b",
     width: 20, height: 35
 });
 const ballRackFull = new Img("rack-full.png");
 const ballRackOne = new Img("rack-one.png");
+const ballImg = new Img("ball.png");
+const summonedBalls: { entity: Entity; sprite: ImgUI }[] = [];
 const rackBB = new Entity({
     x: 35, y: floor.y - 50, color: Color.invis,
-    width: 35, height: 50
+    width: 75, height: 65
 });
+function createBall(iv: number) {
+    const size = 30;
+    const x = dir > 0 ? plr.x + plr.width : plr.x - size;
+    const y = plr.y + (plr.height - size) / 2;
+    let hasOwn = false;
+    const ball = new Entity({
+        color: Color.invis,
+        x, y, width: size, height: size,
+        upd: () => {
+            if(ball.comp("enhancedphys").vx <= 0.05 && !hasOwn) {
+                setTimeout(() => {
+                    scene.rm(ball);
+                    scene.rmUI(sprite);
+                    summonedBalls.splice(summonedBalls.findIndex(x => x.entity == ball), 1);
+                }, 1500);
+                hasOwn = true;
+            }
+        }
+    });
+    ball.use("enhancedphys", { scene, vx: iv, fric: 0.99 });
+    const sprite = new ImgUI({
+        scene, img: ballImg,
+        x: x + scene.goff.x, y: y + scene.goff.y,
+        w: size, h: size
+    });
+    scene.add(ball);
+    scene.addUI(sprite);
+    summonedBalls.push({ entity: ball, sprite });
+}
+const rackInteraction: Interactable = [rackBB, () => {
+    if(state == "alley_inside_0b") return;
+    state = "alley_inside_0b";
+    const item: Inv = {
+        name: "Bowling Ball",
+        ico: ballImg,
+        use: () => {
+            createBall(Math.sign(dir) * 3.5);
+        }
+    };
+    inv.push(item);
+    if(invActive == null) invActive = item;
+    rfIRUI();
+}];
 inters.push([willyDoorBB, () => {
     if(state == "alley_outside_1") {
         // go inside
         scene.rm(willyBreaker, willyDoorBB);
+        inters.splice(0, inters.length, rackInteraction);
         state = "alley_inside_0";
         fader();
+        scene.add(rackBB);
     } else {
         tasks[0] = "Turn the power on";
         rfTTUI();
@@ -229,15 +325,13 @@ inters.push([willyDoorBB, () => {
     if(state == "alley_outside_0") {
         state = "alley_outside_1";
     }
-}], [rackBB, () => {
-    if(state == "alley_inside_0b") return;
-    state = "alley_inside_0b";
-    inv.push({
-        name: "Bowling Ball",
-        ico: new Img("ball.png")
-    });
 }]);
-scene.add(willyDoorBB, willyBreaker, rackBB, willyExt);
+scene.add(willyDoorBB, willyBreaker, willyExt);
+
+// add player to the top layer
+scene.add(plr);
+
+scene.on("click", () => invActive?.use());
 
 scene.start(() => {
     if(fadeScreen) {
@@ -246,9 +340,13 @@ scene.start(() => {
     }
     plr.onGround = isCol(plr, floor);
     scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
+    summonedBalls.forEach(({ entity, sprite }) => {
+        sprite.x = entity.x + scene.goff.x;
+        sprite.y = entity.y + scene.goff.y;
+    });
     if(state == "alley_outside_0" || state == "alley_outside_1") {
         scene.img(state == "alley_outside_0" ? willyUnlit : willyLit, 50 + scene.goff.x, floor.y - 250 + scene.goff.y, 450, 250);
     } else if(state == "alley_inside_0" || state == "alley_inside_0b") {
-        scene.img(state == "alley_inside_0" ? ballRackFull : ballRackOne, rackBB.x, rackBB.y, rackBB.width, rackBB.height);
+        scene.img(state == "alley_inside_0" ? ballRackFull : ballRackOne, rackBB.x + scene.goff.x, rackBB.y + scene.goff.y, rackBB.width, rackBB.height);
     }
 });
