@@ -1,4 +1,4 @@
-import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol } from "../../phantom2d.js";
+import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity } from "../../phantom2d.js";
 window.onerror = alert;
 Img.config.set("root", "assets");
 const scene = new Scene({ canvas: "boal", w: 1000, h: 1000 });
@@ -12,7 +12,8 @@ const plr = new PlayableCharacter({
     strength: 0.5, width: 10,
     height: 15, color: "green", y: 100
 });
-const floor = new FloorObject({ y: scene.height - 50, x: -10, height: 100, width: scene.width, color: "red" });
+// todo: add like lamps or something to the edges
+const floor = new FloorObject({ y: scene.height - 50, height: 100, width: scene.width * 10, color: "red" });
 plr.binds(["w", () => {
         if (!plr.onGround)
             return;
@@ -21,9 +22,17 @@ plr.binds(["w", () => {
         plr.moveX(-Math.min(stat.ws, 5));
     }], ["d", () => {
         plr.moveX(Math.min(stat.ws, 5));
+    }], ["e", () => {
+        // get the nearest interactable object and interact
+        const i = inters.find(x => isCol(plr, x[0]));
+        if (i) {
+            i[1]();
+        }
     }]);
 scene.add(plr, floor);
-var GlobalState = "menu";
+var state = "menu";
+const inters = [];
+const inv = [];
 function load() {
     const l = Local.get("boal-save");
     if (l)
@@ -88,7 +97,7 @@ const mainUI = new ScreenUI(scene, new SceneUI({
     click: () => {
         mainUI.hide();
         scene.addUI(taskList, tasksHead, tasksBoundBox);
-        GlobalState = "alley_outside_0";
+        state = "alley_outside_0";
         fader();
         setTimeout(() => {
             tasks.push("Find a way in");
@@ -160,12 +169,64 @@ function rfTTUI() {
     })));
     scene.addUI(...tasksTUI);
 }
+const willyUnlit = new Img("willy-ext-unlit.png");
+const willyLit = new Img("willy-ext-lit.png");
+const willyExt = new Entity({
+    x: 50, y: floor.y - 200,
+    width: 450, height: 200,
+    color: Color.invis
+});
+const willyDoorBB = new Entity({
+    x: 450 / 2 + 15, width: 80,
+    height: 90, color: "red",
+    y: floor.y - 90
+});
+const willyBreaker = new Entity({
+    x: 65, y: floor.y - 100, color: "#9b9b9b",
+    width: 20, height: 35
+});
+const ballRackFull = new Img("rack-full.png");
+const ballRackOne = new Img("rack-one.png");
+const rackBB = new Entity({
+    x: 35, y: floor.y - 50, color: Color.invis,
+    width: 35, height: 50
+});
+inters.push([willyDoorBB, () => {
+        if (state == "alley_outside_1") {
+            // go inside
+            scene.rm(willyBreaker, willyDoorBB);
+            state = "alley_inside_0";
+            fader();
+        }
+        else {
+            tasks[0] = "Turn the power on";
+            rfTTUI();
+        }
+    }], [willyBreaker, () => {
+        if (state == "alley_outside_0") {
+            state = "alley_outside_1";
+        }
+    }], [rackBB, () => {
+        if (state == "alley_inside_0b")
+            return;
+        state = "alley_inside_0b";
+        inv.push({
+            name: "Bowling Ball",
+            ico: new Img("ball.png")
+        });
+    }]);
+scene.add(willyDoorBB, willyBreaker, rackBB, willyExt);
 scene.start(() => {
     if (fadeScreen) {
-        // todo: figure out why this isnt fading
         const t = Math.min((performance.now() - fadeElapse) / fadeTime, 1);
-        screenFader.color = "#" + Color.lerp("#000000ff", "#00000000", t).toHex();
+        screenFader.color = "#" + Color.lerp("#000f", "#0000", t).toHex();
     }
     plr.onGround = isCol(plr, floor);
     scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
+    if (state == "alley_outside_0" || state == "alley_outside_1") {
+        scene.img(state == "alley_outside_0" ? willyUnlit : willyLit, 50 + scene.goff.x, floor.y - 250 + scene.goff.y, 450, 250);
+    }
+    else if (state == "alley_inside_0" || state == "alley_inside_0b") {
+        scene.img(state == "alley_inside_0" ? ballRackFull : ballRackOne, rackBB.x, rackBB.y, rackBB.width, rackBB.height);
+    }
 });

@@ -195,11 +195,15 @@ function rfTTUI() {
 
 const willyUnlit = new Img("willy-ext-unlit.png");
 const willyLit = new Img("willy-ext-lit.png");
-
+const willyExt = new Entity({
+    x: 50, y: floor.y - 200,
+    width: 450, height: 200,
+    color: Color.invis
+});
 const willyDoorBB = new Entity({
-    x: willyUnlit.w / 2 - 25, width: 50,
-    height: 65, color: Color.invis,
-    y: floor.y - 100
+    x: 450 / 2 + 15, width: 80,
+    height: 90, color: Color.invis,
+    y: floor.y - 90
 });
 const willyBreaker = new Entity({
     x: 65, y: floor.y - 100, color: "#9b9b9b",
@@ -233,7 +237,7 @@ inters.push([willyDoorBB, () => {
         ico: new Img("ball.png")
     });
 }]);
-scene.add(willyDoorBB, willyBreaker, rackBB);
+scene.add(willyDoorBB, willyBreaker, rackBB, willyExt);
 
 scene.start(() => {
     if(fadeScreen) {
@@ -243,7 +247,7 @@ scene.start(() => {
     plr.onGround = isCol(plr, floor);
     scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
     if(state == "alley_outside_0" || state == "alley_outside_1") {
-        scene.img(state == "alley_outside_0" ? willyUnlit : willyLit, 50, floor.y - 100, 100, 50);
+        scene.img(state == "alley_outside_0" ? willyUnlit : willyLit, 50 + scene.goff.x, floor.y - 250 + scene.goff.y, 450, 250);
     } else if(state == "alley_inside_0" || state == "alley_inside_0b") {
         scene.img(state == "alley_inside_0" ? ballRackFull : ballRackOne, rackBB.x, rackBB.y, rackBB.width, rackBB.height);
     }
