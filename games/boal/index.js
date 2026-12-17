@@ -1,5 +1,5 @@
-import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity, ImgUI } from "../../phantom2d.js";
-window.onerror = alert;
+import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity, ImgUI, lerp } from "../../phantom2d.js";
+// window.onerror = alert;
 Img.config.set("root", "assets");
 const scene = new Scene({ canvas: "boal", w: 1000, h: 1000 });
 const stat = {
@@ -15,18 +15,27 @@ const plr = new PlayableCharacter({
 var dir = 1;
 const invCool = 250;
 // todo: add like lamps or something to the edges
-const floor = new FloorObject({ y: scene.height - 50, height: 100, width: scene.width * 10, color: "red" });
+const floor = new FloorObject({ x: -1000, y: scene.height - 50, height: 100, width: scene.width * 10, color: "red" });
+var hasCtrl = true;
 plr.binds(["w", () => {
+        if (!hasCtrl)
+            return;
         if (!plr.onGround)
             return;
         plr.jump(Math.max(stat.jh, 10));
     }], ["a", () => {
+        if (!hasCtrl)
+            return;
         plr.moveX(-Math.min(stat.ws, 5));
         dir = -1;
     }], ["d", () => {
+        if (!hasCtrl)
+            return;
         plr.moveX(Math.min(stat.ws, 5));
         dir = 1;
     }], ["e", () => {
+        if (!hasCtrl)
+            return;
         // get the nearest interactable object and interact
         const i = inters.find(x => isCol(plr, x[0]));
         if (i) {
@@ -110,10 +119,8 @@ const mainUI = new ScreenUI(scene, new SceneUI({
         scene.addUI(taskList, tasksHead, tasksBoundBox);
         state = "alley_outside_0";
         fader();
-        setTimeout(() => {
-            tasks.push("Find a way in");
-            rfTTUI();
-        }, fadeTime);
+        tasks.push("Find a way in");
+        rfTTUI();
     }
 }), new TextUI({
     scene, x: scene.width / 2,
@@ -236,6 +243,20 @@ const rackBB = new Entity({
     x: 35, y: floor.y - 50, color: Color.invis,
     width: 75, height: 65
 });
+const pinImg = new Img("pin.png");
+var doEncount = false;
+var didScare = false;
+var encountElapse = 0;
+var encountStartGoff = 0;
+var encountTargetGoff = 0;
+var encounterPin = null;
+var encounterPinWorldX = 0;
+var encounterPinWorldY = 0;
+const encountDelay = 1500;
+const encountTime = 2500;
+const pinWidth = 45;
+const pinHeight = 100;
+const pinOffscreenPadding = 60;
 function createBall(iv) {
     const size = 30;
     const x = dir > 0 ? plr.x + plr.width : plr.x - size;
@@ -280,7 +301,40 @@ const rackInteraction = [rackBB, () => {
         if (invActive == null)
             invActive = item;
         rfIRUI();
+        tasks[0] = "Turn on the lights";
+        rfTTUI();
+        const lights = [lightsBB, () => {
+                inters.splice(inters.indexOf(lights), 1);
+                hasCtrl = false;
+                tasks[0] = "...";
+                rfTTUI();
+                const playerCenterX = plr.x + plr.width / 2;
+                const pinCenterX = playerCenterX + dir * (scene.width / 2 + pinOffscreenPadding);
+                encounterPinWorldX = pinCenterX - pinWidth / 2;
+                encounterPinWorldY = floor.y - pinHeight;
+                encountTargetGoff = scene.width / 2 - pinCenterX - 300;
+                encounterPin = new ImgUI({
+                    scene, img: pinImg,
+                    x: encounterPinWorldX + scene.goff.x,
+                    y: encounterPinWorldY + scene.goff.y,
+                    w: pinWidth, h: pinHeight
+                });
+                scene.addUI(encounterPin);
+                setTimeout(() => {
+                    encountStartGoff = scene.width / 2 - plr.x - plr.width / 2;
+                    state = "alley_inside_1";
+                    doEncount = true;
+                    encountElapse = performance.now();
+                }, encountDelay);
+            }];
+        inters.push(lights);
+        inters.splice(inters.indexOf(rackInteraction), 1);
     }];
+const lightsBB = new Entity({
+    width: 20, height: 20,
+    color: "#dbdbdb",
+    x: -65, y: scene.height - 90
+});
 inters.push([willyDoorBB, () => {
         if (state == "alley_outside_1") {
             // go inside
@@ -289,6 +343,9 @@ inters.push([willyDoorBB, () => {
             state = "alley_inside_0";
             fader();
             scene.add(rackBB);
+            scene.items.splice(scene.idxOf(plr) - 1, 0, lightsBB);
+            tasks[0] = "Grab a ball";
+            rfTTUI();
         }
         else {
             tasks[0] = "Turn the power on";
@@ -309,7 +366,20 @@ scene.start(() => {
         screenFader.color = "#" + Color.lerp("#000f", "#0000", t).toHex();
     }
     plr.onGround = isCol(plr, floor);
-    scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
+    if (!doEncount)
+        scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
+    else {
+        const progress = Math.min((performance.now() - encountElapse) / encountTime, 1);
+        scene.goff.x = lerp(encountStartGoff, encountTargetGoff, progress);
+        if (progress >= 1 && !didScare) {
+            didScare = true;
+            plr.jump(7.5);
+        }
+    }
+    if (encounterPin) {
+        encounterPin.x = encounterPinWorldX + scene.goff.x;
+        encounterPin.y = encounterPinWorldY + scene.goff.y;
+    }
     summonedBalls.forEach(({ entity, sprite }) => {
         sprite.x = entity.x + scene.goff.x;
         sprite.y = entity.y + scene.goff.y;
@@ -317,7 +387,7 @@ scene.start(() => {
     if (state == "alley_outside_0" || state == "alley_outside_1") {
         scene.img(state == "alley_outside_0" ? willyUnlit : willyLit, 50 + scene.goff.x, floor.y - 250 + scene.goff.y, 450, 250);
     }
-    else if (state == "alley_inside_0" || state == "alley_inside_0b") {
+    else if (state == "alley_inside_0" || state == "alley_inside_0b" || state == "alley_inside_1") {
         scene.img(state == "alley_inside_0" ? ballRackFull : ballRackOne, rackBB.x + scene.goff.x, rackBB.y + scene.goff.y, rackBB.width, rackBB.height);
     }
 });
