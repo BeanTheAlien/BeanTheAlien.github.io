@@ -1,4 +1,4 @@
-import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity, ImgUI, lerp } from "../../phantom2d.js";
+import { Scene, Img, Local, ScreenUI, SceneUI, ButtonUI, TextUI, Color, PlayableCharacter, FloorObject, isCol, Entity, ImgUI, lerp, Character, Angle, chance } from "../../phantom2d.js";
 // window.onerror = alert;
 Img.config.set("root", "assets");
 const scene = new Scene({ canvas: "boal", w: 1000, h: 1000 });
@@ -257,6 +257,13 @@ const encountTime = 2500;
 const pinWidth = 45;
 const pinHeight = 100;
 const pinOffscreenPadding = 60;
+const giantPinWidth = pinWidth * 5;
+const giantPinHeight = pinHeight * 5;
+const giantPinSprite = new ImgUI({
+    scene, img: pinImg, x: 0, y: 0,
+    w: giantPinWidth, h: giantPinHeight
+});
+var icameFromEncount = false;
 function createBall(iv) {
     const size = 30;
     const x = dir > 0 ? plr.x + plr.width : plr.x - size;
@@ -312,7 +319,7 @@ const rackInteraction = [rackBB, () => {
                 const pinCenterX = playerCenterX + dir * (scene.width / 2 + pinOffscreenPadding);
                 encounterPinWorldX = pinCenterX - pinWidth / 2;
                 encounterPinWorldY = floor.y - pinHeight;
-                encountTargetGoff = scene.width / 2 - pinCenterX - 300;
+                encountTargetGoff = scene.width / 2 - pinCenterX - 250;
                 encounterPin = new ImgUI({
                     scene, img: pinImg,
                     x: encounterPinWorldX + scene.goff.x,
@@ -335,15 +342,33 @@ const lightsBB = new Entity({
     color: "#dbdbdb",
     x: -65, y: scene.height - 90
 });
+const doorInner = new Entity({
+    width: willyDoorBB.width, height: willyDoorBB.height,
+    x: 450, y: willyDoorBB.y,
+    color: "#b6b6b6"
+});
+const doorInnerIC = [doorInner, () => {
+        if (icameFromEncount) {
+            hasCtrl = false;
+            giantFrickinPin.x = plr.x + plr.width / 2 - giantFrickinPin.width / 2;
+            scene.addUI(giantPinSprite);
+            scene.add(giantFrickinPin);
+            return;
+        }
+        if (tasks[1] == "Locked. Find a key.")
+            return;
+        tasks.push("Locked. Find a key.");
+        rfTTUI();
+    }];
 inters.push([willyDoorBB, () => {
         if (state == "alley_outside_1") {
             // go inside
             scene.rm(willyBreaker, willyDoorBB);
-            inters.splice(0, inters.length, rackInteraction);
+            inters.splice(0, inters.length, rackInteraction, doorInnerIC);
             state = "alley_inside_0";
             fader();
             scene.add(rackBB);
-            scene.items.splice(scene.idxOf(plr) - 1, 0, lightsBB);
+            scene.items.splice(scene.idxOf(plr) - 1, 0, lightsBB, doorInner);
             tasks[0] = "Grab a ball";
             rfTTUI();
         }
@@ -357,9 +382,71 @@ inters.push([willyDoorBB, () => {
         }
     }]);
 scene.add(willyDoorBB, willyBreaker, willyExt);
+var giantPinBloodFxPlayed = false;
+const giantFrickinPin = new Character({
+    strength: 5,
+    y: -300,
+    width: giantPinWidth,
+    height: giantPinHeight,
+    color: Color.invis,
+    collide: (e) => {
+        if (e == plr && !giantPinBloodFxPlayed) {
+            giantPinBloodFxPlayed = true;
+            // blood particle
+            const bloodParticle = new Entity({
+                x: plr.x + plr.width / 2 - 2.5,
+                y: plr.y + plr.height / 2 - 2.5,
+                width: 5, height: 5, color: "red"
+            });
+            const fab = bloodParticle.preset();
+            for (let i = 0; i < 50; i++) {
+                const particle = Entity.from(fab);
+                particle.unuse("enhancedphys");
+                const physics = particle.use("enhancedphys", { scene });
+                // random angle from 45+-45 (or 135+-45)
+                const v = Angle.toVector(Angle.roff(Angle.rad(chance(50) ? 45 : 135), Angle.rad(45)));
+                physics.addForceX(v.x * 20);
+                physics.addForceY(v.y * 20);
+                scene.add(particle);
+                setTimeout(() => scene.rm(particle), 1000);
+            }
+            setTimeout(() => {
+                const boal = new TextUI({
+                    scene, tx: "BOAL",
+                    x: scene.width / 2,
+                    y: scene.height / 2 - 300,
+                    font: "45px Haettenschweiler",
+                    color: "white"
+                });
+                scene.addUI(boal);
+                setTimeout(() => {
+                    const none = new TextUI({
+                        scene, tx: "None Will Be Spared",
+                        x: scene.width / 2,
+                        y: scene.height / 2 - 250,
+                        font: "38px Haettenschweiler",
+                        color: "white"
+                    });
+                    scene.addUI(none);
+                    setTimeout(() => fader(), 2000);
+                    setTimeout(() => {
+                        scene.rmUI(boal, none);
+                    }, fadeTime + 2000);
+                }, 1000);
+            }, 3000);
+        }
+    }
+});
+function ggoffx() {
+    return scene.width / 2 - plr.x - plr.width / 2;
+}
 // add player to the top layer
 scene.add(plr);
-scene.on("click", () => invActive?.use());
+scene.on("click", () => {
+    if (!hasCtrl)
+        return;
+    invActive?.use();
+});
 scene.start(() => {
     if (fadeScreen) {
         const t = Math.min((performance.now() - fadeElapse) / fadeTime, 1);
@@ -367,18 +454,31 @@ scene.start(() => {
     }
     plr.onGround = isCol(plr, floor);
     if (!doEncount)
-        scene.goff.x = scene.width / 2 - plr.x - plr.width / 2;
+        scene.goff.x = ggoffx();
     else {
         const progress = Math.min((performance.now() - encountElapse) / encountTime, 1);
         scene.goff.x = lerp(encountStartGoff, encountTargetGoff, progress);
         if (progress >= 1 && !didScare) {
             didScare = true;
-            plr.jump(7.5);
+            plr.jump(10);
+            plr.moveX(7.5);
+            tasks[0] = "RUN!!!";
+            rfTTUI();
+            hasCtrl = true;
+            icameFromEncount = true;
+            setTimeout(() => {
+                doEncount = false;
+            }, 500);
         }
     }
     if (encounterPin) {
         encounterPin.x = encounterPinWorldX + scene.goff.x;
         encounterPin.y = encounterPinWorldY + scene.goff.y;
+    }
+    if (scene.items.includes(giantFrickinPin)) {
+        giantFrickinPin.onGround = isCol(giantFrickinPin, floor);
+        giantPinSprite.x = giantFrickinPin.x + scene.goff.x;
+        giantPinSprite.y = giantFrickinPin.y + scene.goff.y;
     }
     summonedBalls.forEach(({ entity, sprite }) => {
         sprite.x = entity.x + scene.goff.x;
