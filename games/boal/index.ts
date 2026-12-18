@@ -113,7 +113,23 @@ const fadeTime = 1250;
 const screenFader = new SceneUI({
     scene, w: scene.width, h: scene.height, color: "#000f"
 });
-function fader() {
+enum FadeDir {
+    out = -1,
+    idle = 0,
+    in = 1
+};
+/**
+ * Fade direction.
+ * 
+ * -1 = OUT
+ * 
+ * 0 = IDLE
+ * 
+ * 1 = IN
+ */
+var fadeDir = FadeDir.idle;
+function fader(dir = FadeDir.in) {
+    fadeDir = dir;
     fadeScreen = true;
     fadeElapse = performance.now();
     scene.addUI(screenFader);
@@ -282,6 +298,21 @@ const encountDelay = 1500;
 const encountTime = 2500;
 const pinWidth = 45;
 const pinHeight = 100;
+class Pin extends Entity {
+    constructor(x: number, y: number, hp: number, award: number) {
+        super({
+            width: pinWidth, height: pinHeight,
+            x, y, color: Color.invis,
+            render: () => {
+                scene.img(pinImg, this.x, this.y, this.width, this.height);
+            }
+        });
+        this.use("health", { hp, onDie: () => {
+            stat.dol += award;
+            scene.rm(this);
+        } });
+    }
+}
 const pinOffscreenPadding = 60;
 const giantPinWidth = pinWidth * 5;
 const giantPinHeight = pinHeight * 5;
@@ -418,7 +449,9 @@ const giantFrickinPin = new Character({
             const bloodParticle = new Entity({
                 x: plr.x + plr.width / 2 - 2.5,
                 y: plr.y + plr.height / 2 - 2.5,
-                width: 5, height: 5, color: "red"
+                // for debugging
+                // change color
+                width: 5, height: 5, color: "#1bb8db"
             });
             const fab = bloodParticle.preset();
             for(let i = 0; i < 50; i++) {
@@ -426,11 +459,17 @@ const giantFrickinPin = new Character({
                 particle.unuse("enhancedphys");
                 const physics = particle.use("enhancedphys", { scene });
                 // random angle from 45+-45 (or 135+-45)
-                const v = Angle.toVector(Angle.roff(Angle.rad(chance(50) ? 45 : 135), Angle.rad(45)));
-                physics.addForceX(v.x * 20);
-                physics.addForceY(v.y * 20);
+                // todo: log output
+                // todo: change to svroff in P4 (Scaled R-off Vector)
+                const v = Angle.toVector(Angle.roff(Angle.rad(chance(50) ? 45 : 135), 45));
+                // use the native scale method
+                v.scale(20);
+                physics.addForceX(v.x);
+                physics.addForceY(v.y);
                 scene.add(particle);
-                setTimeout(() => scene.rm(particle), 1000);
+                // temp comment out
+                // for debugging
+                // setTimeout(() => scene.rm(particle), 1000);
             }
             setTimeout(() => {
                 const boal = new TextUI({
@@ -450,7 +489,7 @@ const giantFrickinPin = new Character({
                         color: "white"
                     });
                     scene.addUI(none);
-                    setTimeout(() => fader(), 2000);
+                    setTimeout(() => fader(FadeDir.out), 2000);
                     setTimeout(() => {
                         scene.rmUI(boal, none);
                     }, fadeTime + 2000);
@@ -474,7 +513,9 @@ scene.on("click", () => {
 scene.start(() => {
     if(fadeScreen) {
         const t = Math.min((performance.now() - fadeElapse) / fadeTime, 1);
-        screenFader.color = "#" + Color.lerp("#000f", "#0000", t).toHex();
+        const c0 = "#000f";
+        const c1 = "#0000";
+        screenFader.color = "#" + Color.lerp(fadeDir == FadeDir.in ? c0 : c1, fadeDir == FadeDir.in ? c1 : c0, t).toHex();
     }
     plr.onGround = isCol(plr, floor);
     if(!doEncount) scene.goff.x = ggoffx();
