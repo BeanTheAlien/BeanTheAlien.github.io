@@ -298,19 +298,43 @@ const encountDelay = 1500;
 const encountTime = 2500;
 const pinWidth = 45;
 const pinHeight = 100;
-class Pin extends Entity {
-    constructor(x: number, y: number, hp: number, award: number) {
+interface PinOpts {
+    x: number;
+    y: number;
+    hp: number;
+    val: number;
+    w?: number;
+    h?: number;
+}
+class BasePin extends Entity {
+    constructor(o: PinOpts) {
         super({
-            width: pinWidth, height: pinHeight,
-            x, y, color: Color.invis,
+            width: o.w ?? pinWidth, height: o.h ?? pinHeight,
+            x: o.x, y: o.y, color: Color.invis,
             render: () => {
                 scene.img(pinImg, this.x, this.y, this.width, this.height);
             }
         });
-        this.use("health", { hp, onDie: () => {
-            stat.dol += award;
+        this.use("health", { hp: o.hp, onDie: () => {
+            stat.dol += o.val;
             scene.rm(this);
         } });
+    }
+}
+class Pin extends BasePin {
+    constructor(x: number, y: number) {
+        super({
+            x,y, hp: 3, val: 1
+        });
+    }
+}
+class BigPin extends BasePin {
+    constructor(x: number, y: number) {
+        super({
+            x,y, hp: 10, val: 3,
+            w: giantPinWidth,
+            h: giantPinHeight
+        });
     }
 }
 const pinOffscreenPadding = 60;
